@@ -63,6 +63,22 @@ function ReportsIcon() {
   );
 }
 
+function RidersIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="7" r="3" stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M5 21v-2a7 7 0 0114 0v2"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <circle cx="19" cy="8" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M19 9.5v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 const items: SidebarItem[] = [
   { to: '/admin/restaurants', label: 'Restaurants', icon: <RestaurantsIcon /> },
   { to: '/admin/zones', label: 'Zones', icon: <ZonesIcon /> },
@@ -70,6 +86,7 @@ const items: SidebarItem[] = [
   { to: '/admin/refunds', label: 'Refunds', icon: <RefundsIcon /> },
   { to: '/admin/support', label: 'Support', icon: <SupportIcon /> },
   { to: '/admin/reports', label: 'Reports', icon: <ReportsIcon /> },
+  { to: '/admin/riders', label: 'Riders', icon: <RidersIcon /> },
 ];
 
 export function AdminSidebar() {

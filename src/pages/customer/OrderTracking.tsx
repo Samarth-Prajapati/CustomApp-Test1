@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Text, Group, Stack, Button, UnstyledButton, Badge } from '@mantine/core';
+import { MapContainer, TileLayer, Marker } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { useAppDispatch, useAppSelector } from '@/hooks/redux';
 import { updateOrderStatus } from '@/features/customerOrders/customerOrdersSlice';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useNotifications } from '@/hooks/useNotifications';
+import { useRiderLocationStream } from '@/hooks/useRiderLocationStream';
 import type { OrderStatus } from '@/features/customerOrders/customerOrdersSlice';
 
 const STATUS_SEQUENCE: OrderStatus[] = [
@@ -114,6 +118,16 @@ function ChevronIcon({ open }: { open: boolean }) {
   );
 }
 
+function riderDotIcon() {
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:18px;height:18px;border-radius:50%;background:#E8590C;border:3px solid #FFFFFF;box-shadow:0 0 0 4px rgba(232,89,12,0.25)"></div>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+  });
+}
+
+
 function StepCircle({ state }: { state: 'complete' | 'active' | 'pending' }) {
   if (state === 'complete') {
     return (
@@ -184,7 +198,12 @@ export function CustomerOrderTracking() {
   const { notify, requestPermission } = useNotifications();
 
   const order = useAppSelector((s) => s.customerOrders.orders.find((o) => o.id === orderId));
+  const riderPos = useAppSelector((s) =>
+    orderId ? s.riderLocation.positions[orderId] : undefined,
+  );
   const [demoOpen, setDemoOpen] = useState(false);
+
+  useRiderLocationStream(orderId ?? '');
 
   useEffect(() => {
     void requestPermission();
@@ -280,6 +299,84 @@ export function CustomerOrderTracking() {
       )}
 
       <Box style={{ flex: 1, overflowY: 'auto', paddingBottom: '24px' }}>
+        {/* Live rider map — shown only when out for delivery */}
+        {order.status === 'out_for_delivery' && (
+          <Box style={{ position: 'relative', height: '200px', flexShrink: 0 }}>
+            <MapContainer
+              center={
+                riderPos
+                  ? [riderPos.lat, riderPos.lng]
+                  : [18.5204, 73.8567]
+              }
+              zoom={14}
+              style={{ height: '100%', width: '100%' }}
+              zoomControl={false}
+              key={riderPos ? `${riderPos.lat}-${riderPos.lng}` : 'default'}
+            >
+              <TileLayer
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+              />
+              {riderPos && (
+                <Marker position={[riderPos.lat, riderPos.lng]} icon={riderDotIcon()} />
+              )}
+            </MapContainer>
+            <Box
+              style={{
+                position: 'absolute',
+                top: '10px',
+                left: '10px',
+                zIndex: 1000,
+                backgroundColor: '#FFFFFF',
+                borderRadius: '20px',
+                padding: '4px 10px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                boxShadow: '0 2px 8px rgba(26,27,30,0.16)',
+              }}
+            >
+              <Box
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: '#E8590C',
+                  animation: 'qp-pulse 1.4s ease-in-out infinite',
+                }}
+              />
+              <Text size="xs" fw={600} style={{ color: '#E8590C' }}>
+                Rider en route
+              </Text>
+            </Box>
+            {/* Drop-off marker overlay legend */}
+            <Box
+              style={{
+                position: 'absolute',
+                bottom: '10px',
+                right: '10px',
+                zIndex: 1000,
+                backgroundColor: '#FFFFFF',
+                borderRadius: '8px',
+                padding: '5px 8px',
+                boxShadow: '0 2px 8px rgba(26,27,30,0.12)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '3px',
+              }}
+            >
+              <Group gap="5px" align="center">
+                <Box style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#E8590C' }} />
+                <Text size="xs" c="#1A1B1E">Rider</Text>
+              </Group>
+              <Group gap="5px" align="center">
+                <Box style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#2F9E44' }} />
+                <Text size="xs" c="#1A1B1E">Your location</Text>
+              </Group>
+            </Box>
+          </Box>
+        )}
+
         {/* Status stepper */}
         <Box
           style={{

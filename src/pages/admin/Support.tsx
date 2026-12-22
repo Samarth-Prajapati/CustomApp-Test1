@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/hooks/redux';
 import {
   sendMessage,
   setActiveConversation,
+  markConversationRead,
   type Conversation,
 } from '@/features/support/supportSlice';
 
@@ -121,6 +122,7 @@ export function AdminSupport() {
 
   function handleSelectConv(conv: Conversation) {
     dispatch(setActiveConversation(conv.id));
+    dispatch(markConversationRead(conv.id));
     setReplyText('');
   }
 

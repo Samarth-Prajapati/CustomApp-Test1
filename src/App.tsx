@@ -11,6 +11,7 @@ import { CustomerSearch } from '@/pages/customer/Search';
 import { CustomerOrders } from '@/pages/customer/Orders';
 import { CustomerProfile } from '@/pages/customer/Profile';
 import { CustomerCheckout } from '@/pages/customer/Checkout';
+import { CustomerPayment } from '@/pages/customer/Payment';
 import { CustomerOrderConfirmation } from '@/pages/customer/OrderConfirmation';
 import { CustomerOrderTracking } from '@/pages/customer/OrderTracking';
 import { CustomerRestaurant } from '@/pages/customer/Restaurant';
@@ -22,6 +23,7 @@ import { AdminPricing } from '@/pages/admin/Pricing';
 import { AdminRefunds } from '@/pages/admin/Refunds';
 import { AdminSupport } from '@/pages/admin/Support';
 import { AdminReports } from '@/pages/admin/Reports';
+import { AdminRiders } from '@/pages/admin/Riders';
 import { RiderDeliveries } from '@/pages/rider/Deliveries';
 import { RiderOrderDetail } from '@/pages/rider/OrderDetail';
 import { RiderSupport } from '@/pages/rider/Support';
@@ -38,6 +40,7 @@ export function App() {
           <Route path="orders" element={<CustomerOrders />} />
           <Route path="profile" element={<CustomerProfile />} />
           <Route path="checkout" element={<CustomerCheckout />} />
+          <Route path="payment" element={<CustomerPayment />} />
           <Route path="order-confirmation/:orderId" element={<CustomerOrderConfirmation />} />
           <Route path="orders/:orderId" element={<CustomerOrderTracking />} />
           <Route path="restaurant/:restaurantId" element={<CustomerRestaurant />} />
@@ -57,6 +60,7 @@ export function App() {
           <Route path="refunds" element={<AdminRefunds />} />
           <Route path="support" element={<AdminSupport />} />
           <Route path="reports" element={<AdminReports />} />
+          <Route path="riders" element={<AdminRiders />} />
         </Route>
 
         <Route path="/rider" element={<RiderLayout />}>

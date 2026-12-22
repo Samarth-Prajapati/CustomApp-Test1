@@ -1,16 +1,40 @@
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Box, Text, Group, Stack, Button, UnstyledButton } from '@mantine/core';
+import { Box, Text, Group, Button, UnstyledButton } from '@mantine/core';
 import { useAppDispatch, useAppSelector } from '@/hooks/redux';
 import { addItem, removeItem } from '@/features/cart/cartSlice';
 import type { CustomerMenuItem } from '@/features/customerRestaurants/customerRestaurantsSlice';
 
+const ITEM_BG_COLORS = [
+  'linear-gradient(135deg, #f9e4b7, #e8a44a)',
+  'linear-gradient(135deg, #fce4e4, #e87a7a)',
+  'linear-gradient(135deg, #e4f9e8, #5cb96a)',
+  'linear-gradient(135deg, #fff4e4, #f4c97a)',
+  'linear-gradient(135deg, #e4eeff, #7a9ee8)',
+  'linear-gradient(135deg, #f4e4ff, #c47ae8)',
+];
+
+const COVER_BG_COLORS = [
+  'linear-gradient(135deg, #f9e4b7 0%, #f4c97a 55%, #e8a44a 100%)',
+  'linear-gradient(135deg, #fce4e4 0%, #f4b8b8 55%, #e87a7a 100%)',
+  'linear-gradient(135deg, #e4f9e8 0%, #a8e6b0 55%, #5cb96a 100%)',
+  'linear-gradient(135deg, #e8e4ff 0%, #c4b8f4 55%, #8a7ae8 100%)',
+  'linear-gradient(135deg, #fff4e4 0%, #f4c97a 55%, #e8a44a 100%)',
+  'linear-gradient(135deg, #e4f0ff 0%, #b8d4f4 55%, #7aa8e8 100%)',
+  'linear-gradient(135deg, #fce4f4 0%, #f4b8e0 55%, #e87ab8 100%)',
+  'linear-gradient(135deg, #f4ffe4 0%, #c4f4b8 55%, #7ae87a 100%)',
+  'linear-gradient(135deg, #fff4e4 0%, #e8c47a 55%, #c89a3a 100%)',
+];
+
+const MENU_TABS = ['Recommended', 'Starters', 'Main Course', 'Beverages'];
+
 function BackArrowIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
       <path
         d="M19 12H5M12 19l-7-7 7-7"
         stroke="#1A1B1E"
-        strokeWidth="2"
+        strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -18,27 +42,30 @@ function BackArrowIcon() {
   );
 }
 
-function StarIcon() {
+function VegDot({ isVeg }: { isVeg: boolean }) {
   return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="#F59F00">
-      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-    </svg>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-      <path d="M12 5v14M5 12h14" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function MinusIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-      <path d="M5 12h14" stroke="#E8590C" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
+    <Box
+      style={{
+        width: '12px',
+        height: '12px',
+        flexShrink: 0,
+        borderRadius: '2px',
+        border: `1.5px solid ${isVeg ? '#2B8A3E' : '#E03131'}`,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: '2px',
+      }}
+    >
+      <Box
+        style={{
+          width: '5px',
+          height: '5px',
+          borderRadius: '50%',
+          backgroundColor: isVeg ? '#2B8A3E' : '#E03131',
+        }}
+      />
+    </Box>
   );
 }
 
@@ -46,6 +73,7 @@ export function CustomerRestaurant() {
   const { restaurantId } = useParams<{ restaurantId: string }>();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const [activeTab, setActiveTab] = useState(0);
 
   const restaurant = useAppSelector((s) =>
     s.customerRestaurants.restaurants.find((r) => r.id === restaurantId),
@@ -73,6 +101,9 @@ export function CustomerRestaurant() {
     );
   }
 
+  const restIndex = parseInt(restaurantId?.replace(/\D/g, '') ?? '1', 10) - 1;
+  const coverBg = COVER_BG_COLORS[restIndex % COVER_BG_COLORS.length];
+
   function getQty(itemId: string) {
     return cartItems.find((i) => i.id === itemId)?.quantity ?? 0;
   }
@@ -93,246 +124,232 @@ export function CustomerRestaurant() {
 
   return (
     <Box style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
-      <Box style={{ flex: 1, paddingBottom: totalItems > 0 ? '80px' : '24px' }}>
+      <Box style={{ flex: 1, paddingBottom: totalItems > 0 ? '80px' : '0' }}>
 
-        {/* Header */}
-        <Box
-          style={{
-            padding: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
+        {/* Cover image with overlaid back button */}
+        <Box style={{ height: '170px', background: coverBg, position: 'relative', flexShrink: 0 }}>
           <UnstyledButton
             onClick={() => navigate('/customer/home')}
             style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              backgroundColor: '#F1F3F5',
+              position: 'absolute',
+              top: '12px',
+              left: '12px',
+              width: '32px',
+              height: '32px',
+              borderRadius: '50%',
+              backgroundColor: 'rgba(255,255,255,0.95)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              flexShrink: 0,
+              boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
             }}
           >
             <BackArrowIcon />
           </UnstyledButton>
-          <Text fw={700} style={{ fontSize: '18px', color: '#1A1B1E', flex: 1 }}>
-            {restaurant.name}
-          </Text>
-          <Box
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '999px',
-              padding: '4px 10px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              border: '1px solid #E9ECEF',
-              flexShrink: 0,
-            }}
-          >
-            <StarIcon />
-            <Text size="xs" fw={700} style={{ color: '#1A1B1E' }}>
-              {restaurant.rating}
-            </Text>
-          </Box>
         </Box>
 
-        {/* Hero image */}
-        <Box
-          style={{
-            height: '140px',
-            backgroundColor: '#FFF4E6',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" opacity={0.4}>
-            <path d="M3 2h18v20H3zM9 2v20M15 2v20M3 8h18M3 14h18" stroke="#E8590C" strokeWidth="1.5" />
-          </svg>
-        </Box>
-
-        {/* Info row */}
+        {/* Restaurant info */}
         <Box
           style={{
             padding: '14px 16px',
-            borderBottom: '1px solid #F1F3F5',
+            borderBottom: '1px solid #E9ECEF',
+            backgroundColor: '#FFFFFF',
           }}
         >
-          <Group gap="8px" align="center">
-            <Text size="sm" c="#5C6168">
-              {restaurant.cuisineType}
-            </Text>
+          <Text fw={700} style={{ fontSize: '20px', color: '#1A1B1E', letterSpacing: '-0.02em', marginBottom: '8px' }}>
+            {restaurant.name}
+          </Text>
+          <Group gap="8px" wrap="wrap">
             <Box
-              style={{ width: '3px', height: '3px', borderRadius: '50%', backgroundColor: '#DEE2E6' }}
-            />
-            <Text size="sm" c="#5C6168">
-              {restaurant.deliveryTime}
-            </Text>
+              style={{
+                backgroundColor: '#F8F9FA',
+                border: '1px solid #E9ECEF',
+                borderRadius: '999px',
+                padding: '3px 10px',
+              }}
+            >
+              <Text size="xs" c="#5C6168">★ {restaurant.rating} · {restaurant.cuisineType}</Text>
+            </Box>
             <Box
-              style={{ width: '3px', height: '3px', borderRadius: '50%', backgroundColor: '#DEE2E6' }}
-            />
-            <Text size="sm" c="#5C6168">
-              Min ₹{restaurant.minOrder}
-            </Text>
+              style={{
+                backgroundColor: '#F8F9FA',
+                border: '1px solid #E9ECEF',
+                borderRadius: '999px',
+                padding: '3px 10px',
+              }}
+            >
+              <Text size="xs" c="#5C6168">🕐 {restaurant.deliveryTime}</Text>
+            </Box>
+            <Box
+              style={{
+                backgroundColor: '#F8F9FA',
+                border: '1px solid #E9ECEF',
+                borderRadius: '999px',
+                padding: '3px 10px',
+              }}
+            >
+              <Text size="xs" c="#5C6168">📍 {restaurant.distance}</Text>
+            </Box>
           </Group>
         </Box>
 
-        {/* Menu */}
-        <Box style={{ padding: '20px 16px 0' }}>
+        {/* Horizontal scrollable menu tabs */}
+        <Box
+          style={{
+            display: 'flex',
+            overflowX: 'auto',
+            scrollbarWidth: 'none',
+            borderBottom: '1px solid #E9ECEF',
+            backgroundColor: '#FFFFFF',
+            flexShrink: 0,
+          }}
+        >
+          {MENU_TABS.map((tab, idx) => (
+            <UnstyledButton
+              key={tab}
+              onClick={() => setActiveTab(idx)}
+              style={{
+                padding: '12px 18px',
+                fontSize: '13px',
+                fontWeight: activeTab === idx ? 600 : 500,
+                color: activeTab === idx ? '#1A1B1E' : '#868E96',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                borderBottom: activeTab === idx ? '2px solid #1A1B1E' : '2px solid transparent',
+                backgroundColor: 'transparent',
+              }}
+            >
+              {tab}
+            </UnstyledButton>
+          ))}
+        </Box>
+
+        {/* Menu section header */}
+        <Box style={{ padding: '16px 16px 4px', backgroundColor: '#FAFAF8' }}>
           <Text
+            size="xs"
             fw={700}
-            size="sm"
-            c="#868E96"
-            mb="12px"
-            style={{ letterSpacing: '0.5px' }}
+            style={{
+              color: '#868E96',
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
+              paddingBottom: '10px',
+              borderBottom: '1px solid #E9ECEF',
+            }}
           >
-            MENU
+            {MENU_TABS[activeTab]}
           </Text>
-          <Stack gap="1px">
-            {restaurant.menuItems.map((item, idx) => {
-              const qty = getQty(item.id);
-              const isFirst = idx === 0;
-              const isLast = idx === restaurant.menuItems.length - 1;
-              return (
-                <Box
-                  key={item.id}
-                  style={{
-                    backgroundColor: '#FFFFFF',
-                    borderRadius: isFirst
-                      ? '12px 12px 0 0'
-                      : isLast
-                        ? '0 0 12px 12px'
-                        : '0',
-                    padding: '14px 16px',
-                    border: '1px solid #E9ECEF',
-                    borderBottom: isLast ? '1px solid #E9ECEF' : 'none',
-                  }}
-                >
-                  <Group justify="space-between" align="flex-start">
-                    <Box
-                      style={{
-                        flex: 1,
-                        marginRight: '12px',
-                        opacity: item.isAvailable ? 1 : 0.5,
-                      }}
-                    >
-                      <Text fw={600} size="sm" style={{ color: '#1A1B1E' }}>
-                        {item.name}
-                      </Text>
-                      <Text
-                        size="xs"
-                        c="#868E96"
-                        mt="2px"
+        </Box>
+
+        {/* Menu items */}
+        <Box style={{ backgroundColor: '#FAFAF8' }}>
+          {restaurant.menuItems.map((item, idx) => {
+            const qty = getQty(item.id);
+            const isLast = idx === restaurant.menuItems.length - 1;
+            const itemBg = ITEM_BG_COLORS[idx % ITEM_BG_COLORS.length];
+
+            return (
+              <Box
+                key={item.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '12px',
+                  padding: '12px 16px',
+                  borderBottom: isLast ? 'none' : '1px solid #E9ECEF',
+                  backgroundColor: '#FFFFFF',
+                  opacity: item.isAvailable ? 1 : 0.5,
+                }}
+              >
+                {/* Veg/non-veg dot */}
+                <VegDot isVeg={restaurant.isVeg || item.name.toLowerCase().includes('veg') || item.name.toLowerCase().includes('paneer') || item.name.toLowerCase().includes('dosa') || item.name.toLowerCase().includes('idli') || item.name.toLowerCase().includes('vada') || item.name.toLowerCase().includes('coffee') || item.name.toLowerCase().includes('upma') || item.name.toLowerCase().includes('pongal')} />
+
+                {/* Item details */}
+                <Box style={{ flex: 1 }}>
+                  <Text fw={600} size="sm" style={{ color: '#1A1B1E', marginBottom: '3px' }}>
+                    {item.name}
+                  </Text>
+                  <Text
+                    size="xs"
+                    c="#868E96"
+                    style={{
+                      lineHeight: 1.4,
+                      marginBottom: '6px',
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {item.description}
+                  </Text>
+                  <Text fw={700} size="sm" style={{ color: '#1A1B1E' }}>
+                    ₹{item.price}
+                  </Text>
+                </Box>
+
+                {/* Right: thumbnail + ADD control */}
+                <Box style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <Box
+                    style={{
+                      width: '72px',
+                      height: '60px',
+                      borderRadius: '6px',
+                      background: itemBg,
+                      flexShrink: 0,
+                    }}
+                  />
+                  {item.isAvailable && (
+                    qty === 0 ? (
+                      <UnstyledButton
+                        onClick={() => handleAdd(item)}
                         style={{
-                          lineHeight: 1.4,
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden',
+                          border: '1.5px solid #1A1B1E',
+                          backgroundColor: '#FFFFFF',
+                          color: '#1A1B1E',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          padding: '4px 16px',
+                          borderRadius: '4px',
+                          letterSpacing: '0.03em',
+                          cursor: 'pointer',
                         }}
                       >
-                        {item.description}
-                      </Text>
-                      <Text fw={700} size="sm" style={{ color: '#1A1B1E', marginTop: '8px' }}>
-                        ₹{item.price}
-                      </Text>
-                    </Box>
-
-                    {item.isAvailable ? (
-                      qty === 0 ? (
-                        <UnstyledButton
-                          onClick={() => handleAdd(item)}
-                          style={{
-                            width: '36px',
-                            height: '36px',
-                            borderRadius: '8px',
-                            backgroundColor: '#E8590C',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                            marginTop: '4px',
-                          }}
-                        >
-                          <PlusIcon />
-                        </UnstyledButton>
-                      ) : (
-                        <Box
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '12px',
-                            marginTop: '4px',
-                            backgroundColor: '#FFF4E6',
-                            borderRadius: '8px',
-                            padding: '4px 8px',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <UnstyledButton
-                            onClick={() => handleRemove(item.id)}
-                            style={{
-                              width: '24px',
-                              height: '24px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <MinusIcon />
-                          </UnstyledButton>
-                          <Text
-                            fw={700}
-                            size="sm"
-                            style={{
-                              color: '#E8590C',
-                              minWidth: '16px',
-                              textAlign: 'center',
-                            }}
-                          >
-                            {qty}
-                          </Text>
-                          <UnstyledButton
-                            onClick={() => handleAdd(item)}
-                            style={{
-                              width: '24px',
-                              height: '24px',
-                              borderRadius: '6px',
-                              backgroundColor: '#E8590C',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <PlusIcon />
-                          </UnstyledButton>
-                        </Box>
-                      )
+                        ADD
+                      </UnstyledButton>
                     ) : (
                       <Box
                         style={{
-                          backgroundColor: '#F1F3F5',
-                          borderRadius: '8px',
-                          padding: '8px 12px',
-                          marginTop: '4px',
-                          flexShrink: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          border: '1.5px solid #E8590C',
+                          borderRadius: '4px',
+                          padding: '4px 8px',
                         }}
                       >
-                        <Text size="xs" fw={600} c="#868E96">
-                          Unavailable
+                        <UnstyledButton
+                          onClick={() => handleRemove(item.id)}
+                          style={{ fontSize: '16px', color: '#E8590C', fontWeight: 700, lineHeight: 1, padding: 0 }}
+                        >
+                          −
+                        </UnstyledButton>
+                        <Text fw={700} size="sm" style={{ color: '#E8590C', minWidth: '14px', textAlign: 'center' }}>
+                          {qty}
                         </Text>
+                        <UnstyledButton
+                          onClick={() => handleAdd(item)}
+                          style={{ fontSize: '16px', color: '#E8590C', fontWeight: 700, lineHeight: 1, padding: 0 }}
+                        >
+                          +
+                        </UnstyledButton>
                       </Box>
-                    )}
-                  </Group>
+                    )
+                  )}
                 </Box>
-              );
-            })}
-          </Stack>
+              </Box>
+            );
+          })}
         </Box>
       </Box>
 
@@ -374,9 +391,11 @@ export function CustomerRestaurant() {
                 </Text>
               </Box>
               <Text size="sm" fw={700} style={{ color: '#FFFFFF' }}>
-                View Cart · ₹{cartTotal.toFixed(0)}
+                View cart
               </Text>
-              <Text size="sm" style={{ color: 'rgba(255,255,255,0.7)' }}>›</Text>
+              <Text size="sm" fw={700} style={{ color: '#FFFFFF' }}>
+                ₹{cartTotal.toFixed(0)}
+              </Text>
             </Group>
           </Button>
         </Box>

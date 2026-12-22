@@ -1,11 +1,18 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { Box, Text, Button, Group, Stack, Badge, UnstyledButton } from '@mantine/core';
+import { Box, Text, Button, Group, Stack, Badge, UnstyledButton, Modal } from '@mantine/core';
 import { MapContainer, TileLayer, Marker, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect } from 'react';
-import { useAppSelector } from '@/hooks/redux';
-import type { Order } from '@/features/orders/ordersSlice';
+import { useEffect, useState } from 'react';
+import { useAppSelector, useAppDispatch } from '@/hooks/redux';
+import { updateStatus } from '@/features/orders/ordersSlice';
+import type { Order, OrderStatus } from '@/features/orders/ordersSlice';
+import { updateOrderStatus as updateCustomerOrderStatus } from '@/features/customerOrders/customerOrdersSlice';
+import { enqueue } from '@/features/offlineQueue/offlineQueueSlice';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { useNotifications } from '@/hooks/useNotifications';
+import { useRiderLocationBroadcast } from '@/hooks/useRiderLocationBroadcast';
+import { updateOrderStatus as patchOrderStatus } from '@/services/ordersApi';
 
 const STATUS_LABELS: Record<Order['status'], string> = {
   assigned: 'Assigned',
@@ -19,6 +26,46 @@ const STATUS_COLORS: Record<Order['status'], string> = {
   pickup_confirmed: '#F59F00',
   en_route: '#E8590C',
   delivered: '#2F9E44',
+};
+
+const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
+  assigned: 'pickup_confirmed',
+  pickup_confirmed: 'en_route',
+  en_route: 'delivered',
+};
+
+const ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
+  assigned: 'Confirm Pickup',
+  pickup_confirmed: 'Mark En Route',
+  en_route: 'Confirm Delivery',
+};
+
+const ACTION_COLOR: Partial<Record<OrderStatus, string>> = {
+  assigned: '#E8590C',
+  pickup_confirmed: '#E8590C',
+  en_route: '#2F9E44',
+};
+
+// Maps rider status to the customer-facing order status
+const CUSTOMER_STATUS_MAP: Partial<Record<OrderStatus, 'out_for_delivery' | 'delivered'>> = {
+  pickup_confirmed: 'out_for_delivery',
+  en_route: 'out_for_delivery',
+  delivered: 'delivered',
+};
+
+const NOTIFICATION: Partial<Record<OrderStatus, { title: string; body: (id: string) => string }>> = {
+  pickup_confirmed: {
+    title: 'Order picked up',
+    body: (id) => `Rider has collected order ${id} and is heading your way.`,
+  },
+  en_route: {
+    title: 'Order on the way',
+    body: (id) => `Your order ${id} is out for delivery!`,
+  },
+  delivered: {
+    title: 'Order delivered',
+    body: (id) => `Order ${id} has been delivered. Enjoy your meal!`,
+  },
 };
 
 function pickupIcon() {
@@ -44,6 +91,15 @@ function dropoffIcon() {
     </svg>`,
     iconSize: [32, 40],
     iconAnchor: [16, 40],
+  });
+}
+
+function riderIcon() {
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:20px;height:20px;border-radius:50%;background:#1971C2;border:3px solid #FFFFFF;box-shadow:0 0 0 4px rgba(25,113,194,0.3)"></div>`,
+    iconSize: [20, 20],
+    iconAnchor: [10, 10],
   });
 }
 
@@ -86,7 +142,60 @@ function NavIcon() {
 export function RiderOrderDetail() {
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const { isOnline } = useNetworkStatus();
+  const { notify } = useNotifications();
+
   const order = useAppSelector((s) => s.orders.assigned.find((o) => o.id === orderId));
+  const riderPos = useAppSelector((s) =>
+    orderId ? s.riderLocation.positions[orderId] : undefined,
+  );
+  const { isActive: isBroadcasting } = useRiderLocationBroadcast(orderId ?? '');
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+
+  function handleStatusAdvance() {
+    if (!order) return;
+    const nextStatus = NEXT_STATUS[order.status];
+    if (!nextStatus) return;
+
+    // Update rider slice
+    dispatch(updateStatus({ orderId: order.id, status: nextStatus }));
+
+    // Cross-slice broadcast → customer tracking
+    const customerStatus = CUSTOMER_STATUS_MAP[nextStatus];
+    if (customerStatus) {
+      dispatch(updateCustomerOrderStatus({ orderId: order.id, status: customerStatus }));
+    }
+
+    // Customer-facing notification
+    const notif = NOTIFICATION[nextStatus];
+    if (notif) {
+      notify(notif.title, notif.body(order.id), { orderId: order.id });
+    }
+
+    // API call or offline queue
+    if (isOnline) {
+      patchOrderStatus(order.id, nextStatus).catch(() => {});
+    } else {
+      dispatch(
+        enqueue({
+          id: `status-${Date.now()}`,
+          type: 'DELIVERY_STATUS',
+          payload: { orderId: order.id, status: nextStatus, updatedAt: new Date().toISOString() },
+          queuedAt: new Date().toISOString(),
+        }),
+      );
+    }
+  }
+
+  function handleActionPress() {
+    if (!order) return;
+    if (order.status === 'en_route') {
+      setConfirmModalOpen(true);
+    } else {
+      handleStatusAdvance();
+    }
+  }
 
   if (!order) {
     return (
@@ -150,17 +259,32 @@ export function RiderOrderDetail() {
             {order.id}
           </Text>
         </Box>
-        <Badge
-          size="sm"
-          style={{
-            backgroundColor: STATUS_COLORS[order.status] + '20',
-            color: STATUS_COLORS[order.status],
-            border: `1px solid ${STATUS_COLORS[order.status]}40`,
-            fontWeight: 600,
-          }}
-        >
-          {STATUS_LABELS[order.status]}
-        </Badge>
+        <Group gap="6px" align="center">
+          {isBroadcasting && (
+            <Badge
+              size="sm"
+              style={{
+                backgroundColor: '#1971C220',
+                color: '#1971C2',
+                border: '1px solid #1971C240',
+                fontWeight: 700,
+              }}
+            >
+              Live
+            </Badge>
+          )}
+          <Badge
+            size="sm"
+            style={{
+              backgroundColor: STATUS_COLORS[order.status] + '20',
+              color: STATUS_COLORS[order.status],
+              border: `1px solid ${STATUS_COLORS[order.status]}40`,
+              fontWeight: 600,
+            }}
+          >
+            {STATUS_LABELS[order.status]}
+          </Badge>
+        </Group>
       </Box>
 
       {/* Map */}
@@ -177,6 +301,9 @@ export function RiderOrderDetail() {
           />
           <Marker position={pickupLatLng} icon={pickupIcon()} />
           <Marker position={dropoffLatLng} icon={dropoffIcon()} />
+          {riderPos && (
+            <Marker position={[riderPos.lat, riderPos.lng]} icon={riderIcon()} />
+          )}
           <Polyline
             positions={[pickupLatLng, dropoffLatLng]}
             pathOptions={{ color: '#E8590C', weight: 3, dashArray: '8 6', opacity: 0.75 }}
@@ -200,6 +327,14 @@ export function RiderOrderDetail() {
             gap: '4px',
           }}
         >
+          <Group gap="6px" align="center">
+            <Box
+              style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#1971C2' }}
+            />
+            <Text size="xs" fw={500} c="#1A1B1E">
+              You
+            </Text>
+          </Group>
           <Group gap="6px" align="center">
             <Box
               style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#E8590C' }}
@@ -375,6 +510,107 @@ export function RiderOrderDetail() {
           </Box>
         </Stack>
       </Box>
+
+      {/* Fixed-footer action bar */}
+      <Box
+        style={{
+          flexShrink: 0,
+          backgroundColor: '#FFFFFF',
+          borderTop: '1px solid #E9ECEF',
+          padding: '12px 16px',
+          paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+        }}
+      >
+        {order.status === 'delivered' ? (
+          <Box
+            style={{
+              height: '48px',
+              borderRadius: '12px',
+              backgroundColor: '#EBFBEE',
+              border: '1px solid #B2F2BB',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M20 6L9 17l-5-5"
+                stroke="#2F9E44"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <Text fw={700} size="sm" style={{ color: '#2F9E44' }}>
+              Delivered
+            </Text>
+          </Box>
+        ) : (
+          <Button
+            fullWidth
+            style={{
+              height: '48px',
+              borderRadius: '12px',
+              backgroundColor: ACTION_COLOR[order.status] ?? '#E8590C',
+              fontSize: '15px',
+              fontWeight: 700,
+            }}
+            onClick={handleActionPress}
+          >
+            {ACTION_LABEL[order.status] ?? 'Next'}
+          </Button>
+        )}
+        {!isOnline && order.status !== 'delivered' && (
+          <Text size="xs" c="#F59F00" mt="6px" ta="center" fw={500}>
+            Offline — update will sync when you reconnect
+          </Text>
+        )}
+      </Box>
+
+      {/* Delivery confirmation modal */}
+      <Modal
+        opened={confirmModalOpen}
+        onClose={() => setConfirmModalOpen(false)}
+        title="Confirm delivery?"
+        centered
+        radius="lg"
+        styles={{
+          title: { fontWeight: 700, fontSize: '16px', color: '#1A1B1E' },
+          body: { paddingTop: '4px' },
+        }}
+      >
+        <Text size="sm" c="#5C6168" mb="lg">
+          Mark order <strong>{order.id}</strong> as delivered to{' '}
+          <strong>{order.customerName}</strong>? This cannot be undone.
+        </Text>
+        <Group gap="sm">
+          <Button
+            flex={1}
+            variant="default"
+            style={{ borderRadius: '10px', height: '44px' }}
+            onClick={() => setConfirmModalOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            flex={1}
+            style={{
+              backgroundColor: '#2F9E44',
+              borderRadius: '10px',
+              height: '44px',
+              fontWeight: 700,
+            }}
+            onClick={() => {
+              setConfirmModalOpen(false);
+              handleStatusAdvance();
+            }}
+          >
+            Yes, delivered
+          </Button>
+        </Group>
+      </Modal>
     </Box>
   );
 }

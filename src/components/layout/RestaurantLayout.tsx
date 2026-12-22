@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Box, Group, Text, Badge, ActionIcon, Menu, UnstyledButton } from '@mantine/core';
 import { useAppDispatch } from '@/hooks/redux';
 import { setAppMode } from '@/features/appMode/appModeSlice';
+import { useNotifications } from '@/hooks/useNotifications';
 
 const NAV_TABS = [
   { label: 'Orders', path: '/restaurant/orders' },
@@ -12,6 +14,11 @@ export function RestaurantLayout() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+  const { requestPermission } = useNotifications();
+
+  useEffect(() => {
+    requestPermission();
+  }, [requestPermission]);
 
   function switchTo(mode: 'customer' | 'admin' | 'rider') {
     dispatch(setAppMode(mode));

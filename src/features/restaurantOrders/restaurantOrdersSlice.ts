@@ -29,6 +29,7 @@ export interface RestaurantOrder {
   orderStatus: 'active' | 'canceled';
   canceledAt?: string;
   cancelReason?: string;
+  isNew?: boolean;
 }
 
 interface RestaurantOrdersState {
@@ -154,8 +155,16 @@ const restaurantOrdersSlice = createSlice({
         order.cancelReason = action.payload.reason;
       }
     },
+    addOrder(state, action: PayloadAction<RestaurantOrder>) {
+      state.orders.unshift({ ...action.payload, isNew: true });
+    },
+    markOrderSeen(state, action: PayloadAction<string>) {
+      const order = state.orders.find((o) => o.id === action.payload);
+      if (order) order.isNew = false;
+    },
   },
 });
 
-export const { updatePrepStatus, updatePaymentStatus, cancelOrder } = restaurantOrdersSlice.actions;
+export const { updatePrepStatus, updatePaymentStatus, cancelOrder, addOrder, markOrderSeen } =
+  restaurantOrdersSlice.actions;
 export default restaurantOrdersSlice.reducer;

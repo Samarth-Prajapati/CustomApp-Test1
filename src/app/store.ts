@@ -9,6 +9,7 @@ import customerOrdersReducer from '@/features/customerOrders/customerOrdersSlice
 import notificationsReducer from '@/features/notifications/notificationsSlice';
 import restaurantOrdersReducer from '@/features/restaurantOrders/restaurantOrdersSlice';
 import customerRestaurantsReducer from '@/features/customerRestaurants/customerRestaurantsSlice';
+import riderLocationReducer from '@/features/riderLocation/riderLocationSlice';
 import { localStoragePersist, loadPersistedQueue } from '@/middleware/localStoragePersist';
 
 export const store = configureStore({
@@ -23,6 +24,7 @@ export const store = configureStore({
     notifications: notificationsReducer,
     restaurantOrders: restaurantOrdersReducer,
     customerRestaurants: customerRestaurantsReducer,
+    riderLocation: riderLocationReducer,
   },
   preloadedState: {
     offlineQueue: {

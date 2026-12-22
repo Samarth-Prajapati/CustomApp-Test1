@@ -5,11 +5,13 @@ import {
   updatePrepStatus,
   updatePaymentStatus,
   cancelOrder,
+  markOrderSeen,
   type PrepStatus,
   type RestaurantOrder,
   type RestaurantPaymentStatus,
 } from '@/features/restaurantOrders/restaurantOrdersSlice';
 import { useNotifications } from '@/hooks/useNotifications';
+import { useRestaurantOrderStream } from '@/hooks/useRestaurantOrderStream';
 import { patchPrepStatus, patchPaymentStatus, postCancelOrder } from '@/services/restaurantOrdersApi';
 
 const PREP_STATUS_LABELS: Record<PrepStatus, string> = {
@@ -120,6 +122,7 @@ export function RestaurantOrders() {
   const dispatch = useAppDispatch();
   const { notify } = useNotifications();
   const orders = useAppSelector((s) => s.restaurantOrders.orders);
+  useRestaurantOrderStream();
   const [demoOpenId, setDemoOpenId] = useState<string | null>(null);
   const [cancelDemoOpenId, setCancelDemoOpenId] = useState<string | null>(null);
 
@@ -139,6 +142,7 @@ export function RestaurantOrders() {
     const nextStatus = NEXT_STATUS[order.prepStatus];
     if (!nextStatus) return;
     dispatch(updatePrepStatus({ orderId: order.id, status: nextStatus }));
+    if (order.isNew) dispatch(markOrderSeen(order.id));
     const msg = NOTIF[nextStatus];
     notify(msg.title, msg.body(order.id), { orderId: order.id });
     patchPrepStatus(order.id, nextStatus).catch(() => {});
@@ -164,6 +168,12 @@ export function RestaurantOrders() {
 
   return (
     <Box>
+      <style>{`
+        @keyframes qp-pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.55; }
+        }
+      `}</style>
       <Group align="center" gap="sm" mb="lg">
         <Text fw={700} style={{ fontSize: '22px', color: '#1A1B1E' }}>
           Incoming Orders
@@ -220,8 +230,14 @@ export function RestaurantOrders() {
                 style={{
                   backgroundColor: '#FFFFFF',
                   borderRadius: '12px',
-                  border: isCanceled ? '1px solid rgba(224,49,49,0.3)' : '1px solid #E9ECEF',
-                  boxShadow: '0 2px 8px rgba(26, 27, 30, 0.08)',
+                  border: isCanceled
+                    ? '1px solid rgba(224,49,49,0.3)'
+                    : order.isNew
+                      ? '1px solid #E8590C'
+                      : '1px solid #E9ECEF',
+                  boxShadow: order.isNew
+                    ? '0 2px 12px rgba(232, 89, 12, 0.18)'
+                    : '0 2px 8px rgba(26, 27, 30, 0.08)',
                   overflow: 'hidden',
                 }}
               >
@@ -264,33 +280,47 @@ export function RestaurantOrders() {
                         </Text>
                       )}
                     </Box>
-                    {isCanceled ? (
-                      <Badge
-                        size="sm"
-                        style={{
-                          backgroundColor: '#E03131',
-                          color: '#FFFFFF',
-                          border: 'none',
-                          fontWeight: 600,
-                          flexShrink: 0,
-                        }}
-                      >
-                        Canceled by Operations
-                      </Badge>
-                    ) : (
-                      <Badge
-                        size="sm"
-                        style={{
-                          backgroundColor: statusColor + '1A',
-                          color: statusColor,
-                          border: `1px solid ${statusColor}40`,
-                          fontWeight: 600,
-                          flexShrink: 0,
-                        }}
-                      >
-                        {PREP_STATUS_LABELS[order.prepStatus]}
-                      </Badge>
-                    )}
+                    <Group gap="6px" align="center" style={{ flexShrink: 0 }}>
+                      {!isCanceled && order.isNew && (
+                        <Badge
+                          size="sm"
+                          style={{
+                            backgroundColor: '#E8590C',
+                            color: '#FFFFFF',
+                            border: 'none',
+                            fontWeight: 700,
+                            animation: 'qp-pulse 1.4s ease-in-out infinite',
+                          }}
+                        >
+                          NEW
+                        </Badge>
+                      )}
+                      {isCanceled ? (
+                        <Badge
+                          size="sm"
+                          style={{
+                            backgroundColor: '#E03131',
+                            color: '#FFFFFF',
+                            border: 'none',
+                            fontWeight: 600,
+                          }}
+                        >
+                          Canceled by Operations
+                        </Badge>
+                      ) : (
+                        <Badge
+                          size="sm"
+                          style={{
+                            backgroundColor: statusColor + '1A',
+                            color: statusColor,
+                            border: `1px solid ${statusColor}40`,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {PREP_STATUS_LABELS[order.prepStatus]}
+                        </Badge>
+                      )}
+                    </Group>
                   </Group>
                 </Box>
 
