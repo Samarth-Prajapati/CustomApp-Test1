@@ -8,8 +8,6 @@ import { useAppDispatch, useAppSelector } from '@/hooks/redux';
 import { updateOrderStatus } from '@/features/customerOrders/customerOrdersSlice';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useNotifications } from '@/hooks/useNotifications';
-import { useRiderLocationStream } from '@/hooks/useRiderLocationStream';
-import { useOrderStatusStream } from '@/hooks/useOrderStatusStream';
 import type { OrderStatus } from '@/features/customerOrders/customerOrdersSlice';
 
 const STATUS_SEQUENCE: OrderStatus[] = [
@@ -203,9 +201,6 @@ export function CustomerOrderTracking() {
     orderId ? s.riderLocation.positions[orderId] : undefined,
   );
   const [demoOpen, setDemoOpen] = useState(false);
-
-  useRiderLocationStream(orderId ?? '');
-  useOrderStatusStream(orderId ?? '');
 
   useEffect(() => {
     void requestPermission();
