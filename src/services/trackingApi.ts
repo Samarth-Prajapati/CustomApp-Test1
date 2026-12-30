@@ -12,10 +12,22 @@ export async function fetchOrderStatus(orderId: string): Promise<OrderStatusResp
   return res.json() as Promise<OrderStatusResponse>;
 }
 
-// WebSocket stub — returns a no-op unsubscribe. Real WSS wired when backend is configured (US-028).
+// Simulates WebSocket order-status pushes — swap body for real WSS when backend is wired (US-028).
+const STATUS_SCHEDULE: Array<{ status: OrderStatusResponse['status']; delayMs: number }> = [
+  { status: 'confirmed',        delayMs:  8_000 },
+  { status: 'preparing',        delayMs: 15_000 },
+  { status: 'out_for_delivery', delayMs: 25_000 },
+  { status: 'delivered',        delayMs: 40_000 },
+];
+
 export function subscribeOrderUpdates(
-  _orderId: string,
-  _callback: (update: OrderStatusResponse) => void,
+  orderId: string,
+  callback: (update: OrderStatusResponse) => void,
 ): () => void {
-  return () => {};
+  const handles = STATUS_SCHEDULE.map(({ status, delayMs }) =>
+    setTimeout(() => {
+      callback({ orderId, status, updatedAt: new Date().toISOString() });
+    }, delayMs),
+  );
+  return () => handles.forEach(clearTimeout);
 }
